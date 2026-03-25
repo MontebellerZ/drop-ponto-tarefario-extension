@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Tarefario Transfer",
-  "description": "Coleta task-time-entries-v1 do Tarefario e prepara os dados para lancamento no sistema de ponto.",
+  "name": "Drop Ponto Tarefário",
+  "description": "Importa marcações do Tarefário para o sistema de ponto, comparando e registrando automaticamente somente os lançamentos pendentes.",
   "version": "1.0.0",
   "permissions": ["scripting", "tabs", "storage"],
   "host_permissions": [
@@ -11,8 +11,18 @@
   "background": {
     "service_worker": "background.js"
   },
+  "icons": {
+    "16": "icon.png",
+    "32": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  },
   "action": {
-    "default_title": "Tarefario Transfer",
-    "default_popup": "popup.html"
+    "default_title": "Drop Ponto Tarefário",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon.png",
+      "32": "icon.png"
+    }
   }
 }

@@ -3,35 +3,44 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tarefario Transfer</title>
+    <title>Drop Ponto Tarefário</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <main class="container">
-      <h1>Tarefario Transfer</h1>
-      <p>Coleta a chave <strong>task-time-entries-v1</strong> em tarefario.dtigab.com.br e faz login no sistema de ponto.</p>
+      <h1>Drop Ponto Tarefário</h1>
+      <p>Importa seus lançamentos do Tarefário, compara com o espelho do ponto e registra automaticamente apenas as marcações pendentes.</p>
 
       <label class="field" for="username">
-        <span>Usuario</span>
+        <span>Matrícula</span>
         <input id="username" name="username" type="text" autocomplete="username" />
       </label>
 
       <label class="field" for="password">
-        <span>Senha</span>
+        <span>
+          Senha do site do ponto
+          <button
+            id="passwordHelp"
+            type="button"
+            class="help-btn"
+            aria-label="Ajuda sobre segurança da senha"
+            title="Sua senha é usada somente para login no site do ponto. Ela não é enviada para nenhum local externo e só será salva localmente se você marcar Lembrar senha."
+          >
+            ?
+          </button>
+        </span>
         <input id="password" name="password" type="password" autocomplete="current-password" />
       </label>
 
-      <div class="field-group">
-        <label class="field" for="month">
-          <span>Mes</span>
-          <select id="month" name="month"></select>
-        </label>
+      <label class="check-field" for="rememberPassword">
+        <input id="rememberPassword" name="rememberPassword" type="checkbox" />
+        <span>Lembrar senha neste navegador</span>
+      </label>
 
-        <label class="field" for="year">
-          <span>Ano</span>
-          <select id="year" name="year"></select>
-        </label>
-      </div>
+      <label class="field" for="competency">
+        <span>Competência</span>
+        <select id="competency" name="competency"></select>
+      </label>
 
       <button id="transferBtn" type="button">TRANSFERIR</button>
 

@@ -1,13 +1,37 @@
 const TARGET_URL = "https://tarefario.dtigab.com.br";
-const TARGET_MATCH = "https://tarefario.dtigab.com.br/*";
 const STORAGE_KEY = "task-time-entries-v1";
 const LOGIN_URL = "http://ponto4psg.aguiabranca.com.br/Paginas/pgLogin.aspx";
-const LOGIN_MATCH = "http://ponto4psg.aguiabranca.com.br/*";
 
 let cachedTransformedEntries = [];
 let cachedSelectedPeriod = null;
 let cachedPointTableEntries = [];
 let cachedNewEntries = [];
+let cachedRegisteredEntries = [];
+let cachedFailedEntries = [];
+const executionTabIds = new Set();
+
+function trackExecutionTab(tabId) {
+  if (typeof tabId === "number") {
+    executionTabIds.add(tabId);
+  }
+}
+
+async function closeExecutionTabs() {
+  const ids = Array.from(executionTabIds);
+  executionTabIds.clear();
+
+  if (ids.length === 0) {
+    return;
+  }
+
+  for (const tabId of ids) {
+    try {
+      await chrome.tabs.remove(tabId);
+    } catch {
+      // Ignore tabs already closed by navigation or user interaction.
+    }
+  }
+}
 
 function capitalizeWords(value) {
   const normalized = String(value || "")
@@ -84,8 +108,6 @@ function buildNewEntries(pointEntries, tarefarioEntries) {
 }
 
 async function readPointTableEntries(tabId) {
-  await focusTabWindow(tabId);
-
   const [{ result }] = await chrome.scripting.executeScript({
     target: { tabId },
     func: () => {
@@ -265,44 +287,24 @@ function waitForPossibleNavigation(tabId, timeoutMs = 8000) {
   });
 }
 
-async function getOrCreateTab(url, matchPattern) {
-  const tabs = await chrome.tabs.query({ url: [matchPattern] });
-  const existingTab = tabs[0];
-
-  if (existingTab?.id) {
-    await focusTabWindow(existingTab.id);
-    return existingTab.id;
-  }
-
-  const createdTab = await chrome.tabs.create({ url, active: true });
-
-  if (!createdTab.id) {
-    throw new Error("Nao foi possivel abrir a aba solicitada.");
-  }
-
-  await focusTabWindow(createdTab.id);
-  await waitForTabComplete(createdTab.id);
-  return createdTab.id;
-}
-
-async function createFreshTab(url) {
-  const createdTab = await chrome.tabs.create({ url, active: true });
+async function createFreshTab(url, active = false) {
+  const createdTab = await chrome.tabs.create({ url, active });
 
   if (!createdTab.id) {
     throw new Error("Nao foi possivel abrir uma nova aba.");
   }
 
-  await focusTabWindow(createdTab.id);
+  trackExecutionTab(createdTab.id);
   await waitForTabComplete(createdTab.id);
   return createdTab.id;
 }
 
 async function getOrCreateTargetTab() {
-  return getOrCreateTab(TARGET_URL, TARGET_MATCH);
+  return createFreshTab(TARGET_URL, false);
 }
 
 async function getOrCreateLoginTab() {
-  return createFreshTab(LOGIN_URL);
+  return createFreshTab(LOGIN_URL, false);
 }
 
 async function readStorageFromTab(tabId) {
@@ -365,29 +367,76 @@ function cacheTransformedEntries(entries, period) {
 }
 
 async function openFinalResultTab() {
-  const payload = {
-    period: cachedSelectedPeriod,
-    totalFromTarefario: cachedTransformedEntries.length,
-    totalFromPointTable: cachedPointTableEntries.length,
-    totalNewEntries: cachedNewEntries.length,
-    newEntries: cachedNewEntries,
-  };
+  const rowsHtml = cachedRegisteredEntries
+    .map(
+      (entry) => `
+      <tr>
+        <td>${entry.date || "-"}</td>
+        <td>${entry.ent1 || "-"}</td>
+        <td>${entry.sai1 || "-"}</td>
+        <td>${entry.ent2 || "-"}</td>
+        <td>${entry.sai2 || "-"}</td>
+        <td>${entry.observacao || "-"}</td>
+      </tr>`
+    )
+    .join("");
 
-  const json = JSON.stringify(payload, null, 2);
+  const failedHtml = cachedFailedEntries
+    .map((entry) => `<li>${entry.date || "Sem data"}: ${entry.error || "Falha desconhecida"}</li>`)
+    .join("");
+
   const html = `<!doctype html>
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <title>Resultado Final - Tarefario Transfer</title>
+    <title>Resultado Final - Drop Ponto Tarefário</title>
     <style>
-      body { margin: 0; padding: 16px; font-family: Consolas, "Courier New", monospace; background: #f7f9fc; color: #162033; }
+      body { margin: 0; padding: 16px; font-family: "Segoe UI", Tahoma, sans-serif; background: #f7f9fc; color: #162033; }
       h1 { margin: 0 0 12px; font-size: 18px; }
-      pre { margin: 0; padding: 16px; border-radius: 10px; background: #0f172a; color: #e2e8f0; white-space: pre-wrap; word-break: break-word; }
+      .summary { display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 10px; margin-bottom: 16px; }
+      .card { background: #ffffff; border: 1px solid #d7e1ee; border-radius: 8px; padding: 10px; }
+      .card b { display: block; font-size: 12px; color: #52607a; margin-bottom: 4px; }
+      table { width: 100%; border-collapse: collapse; background: #ffffff; border: 1px solid #d7e1ee; }
+      th, td { border: 1px solid #d7e1ee; padding: 8px; font-size: 12px; text-align: left; }
+      th { background: #edf3fb; }
+      .empty { margin-top: 8px; color: #52607a; }
+      .failed { margin-top: 14px; padding: 10px; border-radius: 8px; background: #fff7f7; border: 1px solid #f1c9c9; }
+      .failed h2 { margin: 0 0 6px; font-size: 14px; color: #8f1f1f; }
+      .failed ul { margin: 0; padding-left: 18px; font-size: 12px; }
     </style>
   </head>
   <body>
     <h1>Resultado Final</h1>
-    <pre>${json.replace(/</g, "\\u003c")}</pre>
+    <div class="summary">
+      <div class="card"><b>Competência</b>${cachedSelectedPeriod?.month || "--"}/${cachedSelectedPeriod?.year || "----"}</div>
+      <div class="card"><b>Registros do Tarefário</b>${cachedTransformedEntries.length}</div>
+      <div class="card"><b>Registros lidos na grade</b>${cachedPointTableEntries.length}</div>
+      <div class="card"><b>Registros novos identificados</b>${cachedNewEntries.length}</div>
+      <div class="card"><b>Registros salvos com sucesso</b>${cachedRegisteredEntries.length}</div>
+      <div class="card"><b>Registros com falha</b>${cachedFailedEntries.length}</div>
+    </div>
+    ${
+      cachedRegisteredEntries.length > 0
+        ? `<table>
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Ent. 1</th>
+          <th>Saí. 1</th>
+          <th>Ent. 2</th>
+          <th>Saí. 2</th>
+          <th>Observação</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>`
+        : '<p class="empty">Nenhuma alteração foi registrada.</p>'
+    }
+    ${
+      cachedFailedEntries.length > 0
+        ? `<section class="failed"><h2>Falhas no processamento</h2><ul>${failedHtml}</ul></section>`
+        : ""
+    }
   </body>
 </html>`;
 
@@ -400,14 +449,11 @@ async function openFinalResultTab() {
 }
 
 async function navigateTab(tabId, url) {
-  await chrome.tabs.update(tabId, { url, active: true });
-  await focusTabWindow(tabId);
+  await chrome.tabs.update(tabId, { url, active: false });
   await waitForTabComplete(tabId);
 }
 
 async function fillAndSavePointEntry(tabId, entry) {
-  await focusTabWindow(tabId);
-
   await chrome.scripting.executeScript({
     target: { tabId },
     func: (payload) => {
@@ -490,17 +536,33 @@ async function fillAndSavePointEntry(tabId, entry) {
 
 async function applyNewEntriesOnPointSystem(tabId, newEntries, pointEntries) {
   const pointEntriesByDate = new Map(pointEntries.filter((entry) => entry?.date).map((entry) => [entry.date, entry]));
+  const registered = [];
+  const failed = [];
 
   for (const entry of newEntries) {
     const pointEntry = pointEntriesByDate.get(entry.date);
 
     if (!pointEntry?.editUrl) {
+      failed.push({
+        date: entry.date,
+        error: "Link de edição não encontrado para a data.",
+      });
       continue;
     }
 
-    await navigateTab(tabId, pointEntry.editUrl);
-    await fillAndSavePointEntry(tabId, entry);
+    try {
+      await navigateTab(tabId, pointEntry.editUrl);
+      await fillAndSavePointEntry(tabId, entry);
+      registered.push(entry);
+    } catch (error) {
+      failed.push({
+        date: entry.date,
+        error: error instanceof Error ? error.message : "Falha ao salvar registro.",
+      });
+    }
   }
+
+  return { registered, failed };
 }
 
 async function loginToPointSystem(credentials) {
@@ -509,7 +571,6 @@ async function loginToPointSystem(credentials) {
   }
 
   const loginTabId = await getOrCreateLoginTab();
-  await focusTabWindow(loginTabId);
 
   await chrome.scripting.executeScript({
     target: { tabId: loginTabId },
@@ -573,8 +634,6 @@ async function loginToPointSystem(credentials) {
 
 async function setSelectedPeriodOnPointSystem(tabId, period) {
   const { startDate, endDate } = formatPeriodRange(period);
-
-  await focusTabWindow(tabId);
 
   await chrome.scripting.executeScript({
     target: { tabId },
@@ -655,7 +714,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       await setSelectedPeriodOnPointSystem(pointTabId, cachedSelectedPeriod);
       cachedPointTableEntries = await readPointTableEntries(pointTabId);
       cachedNewEntries = buildNewEntries(cachedPointTableEntries, cachedTransformedEntries);
-      await applyNewEntriesOnPointSystem(pointTabId, cachedNewEntries, cachedPointTableEntries);
+      const applyResult = await applyNewEntriesOnPointSystem(pointTabId, cachedNewEntries, cachedPointTableEntries);
+      cachedRegisteredEntries = applyResult.registered;
+      cachedFailedEntries = applyResult.failed;
       await openFinalResultTab();
 
       sendResponse({
@@ -663,12 +724,16 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         count: cachedTransformedEntries.length,
         tableCount: cachedPointTableEntries.length,
         newCount: cachedNewEntries.length,
+        savedCount: cachedRegisteredEntries.length,
+        failedCount: cachedFailedEntries.length,
       });
     } catch (error) {
       sendResponse({
         ok: false,
         error: error instanceof Error ? error.message : "Falha ao transferir.",
       });
+    } finally {
+      await closeExecutionTabs();
     }
   })();
 

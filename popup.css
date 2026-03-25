@@ -30,18 +30,44 @@ p {
   margin-bottom: 12px;
 }
 
-.field-group {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
 .field span {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-bottom: 6px;
   font-size: 12px;
   font-weight: 600;
   color: #33415c;
+}
+
+.help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #0b5cab;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  background: transparent;
+  color: #0b5cab;
+  cursor: help;
+}
+
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: #33415c;
+}
+
+.check-field input {
+  margin: 0;
 }
 
 .field input,
@@ -80,8 +106,9 @@ button:disabled {
 }
 
 .status {
-  margin-top: 12px;
-  min-height: 20px;
+  margin: 6px 0 0;
+  min-height: 0;
+  padding-top: 4px;
   font-size: 12px;
   color: #33415c;
 }
