@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tarefario Transfer</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h1>Tarefario Transfer</h1>
+      <p>Coleta a chave <strong>task-time-entries-v1</strong> em tarefario.dtigab.com.br e faz login no sistema de ponto.</p>
+
+      <label class="field" for="username">
+        <span>Usuario</span>
+        <input id="username" name="username" type="text" autocomplete="username" />
+      </label>
+
+      <label class="field" for="password">
+        <span>Senha</span>
+        <input id="password" name="password" type="password" autocomplete="current-password" />
+      </label>
+
+      <div class="field-group">
+        <label class="field" for="month">
+          <span>Mes</span>
+          <select id="month" name="month"></select>
+        </label>
+
+        <label class="field" for="year">
+          <span>Ano</span>
+          <select id="year" name="year"></select>
+        </label>
+      </div>
+
+      <button id="transferBtn" type="button">TRANSFERIR</button>
+
+      <p id="status" class="status" aria-live="polite"></p>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

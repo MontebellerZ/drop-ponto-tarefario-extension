@@ -1,7 +1,0 @@
-{
-  "compilerOptions": {
-    "resolveJsonModule": true,
-    "module": "nodenext",
-    "target": "esnext"
-  }
-}

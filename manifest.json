@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Tarefario Transfer",
+  "description": "Coleta task-time-entries-v1 do Tarefario e prepara os dados para lancamento no sistema de ponto.",
+  "version": "1.0.0",
+  "permissions": ["scripting", "tabs", "storage"],
+  "host_permissions": [
+    "https://tarefario.dtigab.com.br/*",
+    "http://ponto4psg.aguiabranca.com.br/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Tarefario Transfer",
+    "default_popup": "popup.html"
+  }
+}
